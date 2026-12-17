@@ -88,6 +88,7 @@ mqttc.on_connect = on_connect
 mqttc.on_disconnect = on_disconnect
 mqttc.on_publish = on_publish
 mqttc.on_subscribe = on_subscribe
+mqttc.on_log = on_log
 mqttc.reconnect_delay_set(min_delay=1, max_delay=60)
 
 
@@ -161,6 +162,14 @@ def publish(topic, message):
     except Exception as e:
         logger.error("Unexpected error publishing MQTT message to %s: %s", topic, e)
         return None
+
+
+def is_connected():
+    """Return True if the MQTT client currently has an active broker connection."""
+    try:
+        return bool(mqttc.is_connected())
+    except Exception:
+        return False
 
 
 def disconnect():

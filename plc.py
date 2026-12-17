@@ -45,25 +45,28 @@ def check_controller_availability(stop_event=None, max_attempts=3):
         attempt += 1
         all_available = True
         unavailable = []
+        attempt_limit = max_attempts if max_attempts is not None else "inf"
+        logger.info("Checking %d PLC controller(s) (attempt %d/%s)...", len(controllers), attempt, attempt_limit)
 
         for controller in controllers:
             net_id = controller.get("controller_net_id")
             name = controller.get("controller_name", net_id)
             if not net_id:
-                logger.warning("Controller %s is missing controller_net_id; marking unavailable", name)
+                logger.warning("[MISSING] %s is missing controller_net_id; marking unavailable", name)
                 all_available = False
                 unavailable.append(str(name))
                 continue
 
-            logger.info("Checking PLC controller %s (%s:%s)", name, net_id, gvl.controller_port)
             try:
                 available = _check_single_controller(net_id, gvl.controller_port)
-                logger.info("Controller %s (%s) available=%s", name, net_id, available)
-                if not available:
+                if available:
+                    logger.info("[OK]      %s (%s:%s)", name, net_id, gvl.controller_port)
+                else:
+                    logger.warning("[NOT RDY] %s (%s:%s) reported available=False", name, net_id, gvl.controller_port)
                     all_available = False
                     unavailable.append(f"{name} ({net_id})")
             except Exception as e:
-                logger.warning("Unable to connect to controller %s (%s): %s", name, net_id, e)
+                logger.warning("[OFFLINE] %s (%s:%s) - %s", name, net_id, gvl.controller_port, e)
                 all_available = False
                 unavailable.append(f"{name} ({net_id})")
 
