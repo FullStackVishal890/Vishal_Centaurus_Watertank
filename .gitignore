@@ -1,0 +1,36 @@
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Visual Studio files
+.vs/
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Session files
+*.session
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE files
+.vscode/
+
+# Windows shortcuts
+*.lnk
+
+# Operating system files
+Thumbs.db
+.DS_Store
