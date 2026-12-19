@@ -188,3 +188,63 @@ mysql.connector.errors.InterfaceError: 2003: Can't connect to MySQL server on '1
 2026-12-19 10:10:21 | INFO     | db-sync-worker  | database       | Synced 15 SQLite row(s) to cloud MySQL table 'test_centaurus_water_tank' (TEST_MODE=True)
 2026-12-19 10:10:21 | INFO     | db-sync-worker  | main           | SQLite -> MySQL sync worker stopped
 2026-12-19 10:10:21 | INFO     | MainThread      | main           | Centaurus water tank telemetry service stopped cleanly.
+2026-12-19 11:10:41 | INFO     | MainThread      | database       | Local SQLite ready at c:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.69.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.71.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.91.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.92.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.93.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.95.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.87.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.69.1.1:851
+2026-12-19 11:10:41 | WARNING  | MainThread      | main           | PLC FLUSHING-CX (192.168.20.71.1.1) went offline (retry in 2s): Simulated ADS timeout
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.91.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.92.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.93.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.95.1.1:851
+2026-12-19 11:10:41 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.87.1.1:851
+2026-12-19 11:10:41 | ERROR    | MainThread      | database       | Cloud MySQL startup check failed (next retry in 120s): Simulated MySQL down
+2026-12-19 11:10:41 | WARNING  | MainThread      | database       | MySQL reconnect backoff active (119s remaining of 120s); 5 SQLite rows buffered
+2026-12-19 11:10:41 | ERROR    | dashboard-rende | dashboard      | Rich Live failed; falling back to ANSI dashboard: Simulated UI crash
+Traceback (most recent call last):
+  File "c:\Vishal\Centaurus\centaurus_water_tanks\dashboard.py", line 362, in _render_loop
+    _build_rich_renderable(status_store.snapshot()),
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1241, in _execute_mock_call
+    raise effect
+RuntimeError: Simulated UI crash
+2026-12-19 11:10:53 | INFO     | MainThread      | database       | Local SQLite ready at C:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 11:10:53 | INFO     | MainThread      | main           | ================================================================================
+2026-12-19 11:10:53 | INFO     | MainThread      | main           | Starting Centaurus water tank telemetry service (poll=2.0s, sync=420s, test_mode=True, dashboard=True)
+2026-12-19 11:10:53 | INFO     | MainThread      | main           | Log files: main=C:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks.log | errors=C:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks_error.log
+2026-12-19 11:10:54 | INFO     | MainThread      | database       | Cloud MySQL connected & verified (claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com:3306/centaurus_db; test_centaurus_water_tank=OK, centaurus_water_pumps=OK)
+2026-12-19 11:10:54 | INFO     | db-sync-worker  | main           | SQLite -> MySQL sync worker started (interval=420s, batch=500, test_mode=True)
+2026-12-19 11:10:54 | INFO     | watchdog        | main           | Watchdog started (timeout=60s)
+2026-12-19 11:10:54 | INFO     | mqtt-connect    | mqtt_service   | Connecting to MQTT broker k0779d26.ala.asia-southeast1.emqxsl.com:8883 (tls=True)...
+2026-12-19 11:10:54 | INFO     | MainThread      | plc            | Checking 7 PLC controller(s) (attempt 1/1)...
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] DOMESTIC-PLC-PANEL (192.168.20.69.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] FLUSHING-CX (192.168.20.71.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST1-CX (192.168.20.91.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST2-CX (192.168.20.92.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST3-CX (192.168.20.93.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST5-CX (192.168.20.95.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | [OFFLINE] OH-TFA2-B-WING-CX (192.168.20.87.1.1:851) - Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | plc            | Proceeding with polling loop after 1 availability check attempts; offline/unavailable controllers will retry automatically: DOMESTIC-PLC-PANEL (192.168.20.69.1.1), FLUSHING-CX (192.168.20.71.1.1), OH-FF-RISER-ST1-CX (192.168.20.91.1.1), OH-FF-RISER-ST2-CX (192.168.20.92.1.1), OH-FF-RISER-ST3-CX (192.168.20.93.1.1), OH-FF-RISER-ST5-CX (192.168.20.95.1.1), OH-TFA2-B-WING-CX (192.168.20.87.1.1)
+2026-12-19 11:10:54 | INFO     | MainThread      | main           | Entering PLC polling loop
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC DOMESTIC-PLC-PANEL (192.168.20.69.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | INFO     | mqtt-connect    | mqtt_service   | Configured TLS context for MQTT client
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC FLUSHING-CX (192.168.20.71.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC OH-FF-RISER-ST1-CX (192.168.20.91.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC OH-FF-RISER-ST2-CX (192.168.20.92.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC OH-FF-RISER-ST3-CX (192.168.20.93.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC OH-FF-RISER-ST5-CX (192.168.20.95.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | WARNING  | MainThread      | main           | PLC OH-TFA2-B-WING-CX (192.168.20.87.1.1) went offline (retry in 2s): Failed to open port on AMS router.
+2026-12-19 11:10:54 | INFO     | paho-mqtt-clien | mqtt_service   | Connected to MQTT broker (rc=0)
+2026-12-19 11:10:54 | INFO     | paho-mqtt-clien | mqtt_service   | Subscribed to MQTT topic (mid=1, qos=(0,))
+2026-12-19 11:10:59 | INFO     | db-sync-worker  | database       | SQLite -> MySQL sync: 0 unsynced rows to send

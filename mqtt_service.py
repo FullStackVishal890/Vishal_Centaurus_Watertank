@@ -5,6 +5,7 @@ import threading
 import paho.mqtt.client as mqtt
 
 from config_loader import load_config
+from dashboard import status_store
 import gvl
 from logging_setup import GREEN_EXTRA
 
@@ -44,9 +45,12 @@ def on_connect(client, userdata, flags, rc):
     """Callback invoked when MQTT broker connection is established."""
     try:
         if rc == 0:
+            status_store.set_system_status("mqtt", "Connected")
+            status_store.add_event("MQTT broker connected", level="OK")
             logger.info("Connected to MQTT broker (rc=%s)", rc, extra=GREEN_EXTRA)
             client.subscribe(_ask_topic, 0)
         else:
+            status_store.set_system_status("mqtt", "Down")
             logger.error("MQTT connection returned non-zero rc=%s", rc)
     except Exception as exc:
         logger.exception("Error in MQTT on_connect callback: %s", exc)
@@ -56,11 +60,13 @@ def on_disconnect(client, userdata, rc):
     """Callback invoked on MQTT disconnect; Paho loop_start handles reconnect automatically."""
     try:
         if rc != 0:
+            status_store.set_system_status("mqtt", "Retrying")
             logger.warning(
                 "Unexpected MQTT disconnect (rc=%s); Paho will reconnect automatically",
                 rc,
             )
         else:
+            status_store.set_system_status("mqtt", "Down")
             logger.info("MQTT client disconnected cleanly")
     except Exception as exc:
         logger.exception("Error in MQTT on_disconnect callback: %s", exc)
@@ -158,6 +164,7 @@ def connect(stop_event=None):
                 _try_connect_once()
                 return
             except Exception as exc:
+                status_store.set_system_status("mqtt", "Retrying")
                 logger.warning(
                     "Unable to connect to MQTT (retrying in %ds): %s",
                     backoff,

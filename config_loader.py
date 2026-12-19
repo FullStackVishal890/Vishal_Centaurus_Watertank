@@ -30,6 +30,8 @@ DEFAULT_CONFIG = {
     "POLL_INTERVAL_SEC": 2.0,
     "WATCHDOG_TIMEOUT_SEC": 60,
     "SQLITE_RETENTION_DAYS": 7,
+    "DASHBOARD_ENABLED": True,
+    "DASHBOARD_REFRESH_SEC": 3,
     "mqtt": {
         "host": "",
         "port": 8883,
@@ -140,12 +142,20 @@ def validate_config(cfg, raw_data=None):
         )
         cfg["TEST_MODE"] = True
 
+    if not isinstance(cfg.get("DASHBOARD_ENABLED"), bool):
+        logger.error(
+            "Invalid config value for 'DASHBOARD_ENABLED' (%r); using safe default True",
+            cfg.get("DASHBOARD_ENABLED"),
+        )
+        cfg["DASHBOARD_ENABLED"] = True
+
     _validate_positive_number(cfg, "SYNC_INTERVAL_SEC", 420, as_int=True)
     _validate_positive_number(cfg, "SYNC_BATCH_SIZE", 500, as_int=True)
     _validate_positive_number(cfg, "DB_RETRY_INTERVAL_SEC", 120, as_int=True)
     _validate_positive_number(cfg, "POLL_INTERVAL_SEC", 2.0, as_int=False)
     _validate_positive_number(cfg, "WATCHDOG_TIMEOUT_SEC", 60, as_int=True)
     _validate_positive_number(cfg, "SQLITE_RETENTION_DAYS", 7, as_int=True)
+    _validate_positive_number(cfg, "DASHBOARD_REFRESH_SEC", 3.0, as_int=False)
 
     # Validate nested ports
     for section, port_key, default_port in [

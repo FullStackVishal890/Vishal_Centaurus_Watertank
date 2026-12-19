@@ -9,6 +9,7 @@ import time
 import mysql.connector
 
 from config_loader import load_config
+from dashboard import status_store
 from logging_setup import GREEN_EXTRA
 
 logger = logging.getLogger(__name__)
@@ -128,9 +129,11 @@ def init_sqlite_db():
             )
             conn.commit()
         logger.info("Local SQLite ready at %s (table=%s)", cfg["sqlite_db_path"], local_table)
+        status_store.set_system_status("sqlite", "Connected")
         return True
     except Exception as exc:
         failed = True
+        status_store.set_system_status("sqlite", "Down")
         logger.exception("Failed to initialize local SQLite database: %s", exc)
         return False
     finally:
@@ -259,6 +262,60 @@ def open_mysql_connection():
     return conn
 
 
+def verify_cloud_mysql_startup():
+    """Verify cloud MySQL connectivity and required tables at startup without crashing on failure."""
+    global _last_mysql_fail_ts, _mysql_was_down, _test_table_verified
+
+    cfg = _get_cfg()
+    db_retry_sec = int(cfg.get("DB_RETRY_INTERVAL_SEC", 120))
+    test_table = _validate_identifier(cfg["tables"]["test_table"], "test_table")
+    pumps_table = "centaurus_water_pumps"
+
+    conn = None
+    cursor = None
+    try:
+        conn = open_mysql_connection()
+        ensure_test_table_exists(conn, test_table)
+        _test_table_verified = True
+
+        cursor = conn.cursor()
+        cursor.execute("SHOW TABLES LIKE %s", (pumps_table,))
+        pumps_exists = cursor.fetchone() is not None
+        if not pumps_exists:
+            logger.warning("Cloud MySQL table '%s' was not found in %s", pumps_table, cfg["mysql"]["database"])
+
+        _last_mysql_fail_ts = None
+        _mysql_was_down = False
+        status_store.set_system_status("mysql", "Connected")
+        status_store.add_event(
+            f"Cloud MySQL connected ({cfg['mysql']['database']})",
+            level="OK",
+        )
+        logger.info(
+            "Cloud MySQL connected & verified (%s:%s/%s; %s=OK, %s=%s)",
+            cfg["mysql"]["host"],
+            cfg["mysql"]["port"],
+            cfg["mysql"]["database"],
+            test_table,
+            pumps_table,
+            "OK" if pumps_exists else "MISSING",
+            extra=GREEN_EXTRA,
+        )
+        return True
+    except Exception as exc:
+        _last_mysql_fail_ts = time.monotonic()
+        _mysql_was_down = True
+        status_store.set_system_status("mysql", "Retrying")
+        logger.error(
+            "Cloud MySQL startup check failed (next retry in %ds): %s",
+            db_retry_sec,
+            exc,
+        )
+        return False
+    finally:
+        safe_close(cursor, conn)
+
+
 def ensure_test_table_exists(mysql_conn, test_table):
     """Create test_centaurus_water_tank in cloud MySQL if it does not exist."""
     table = _validate_identifier(test_table, "test_table")
@@ -340,8 +397,10 @@ def sync_sqlite_to_mysql():
     db_retry_sec = int(cfg.get("DB_RETRY_INTERVAL_SEC", 120))
 
     # Quick check on SQLite before touching MySQL
-    unsynced_count, _ = get_sqlite_counts()
+    unsynced_count, total_count = get_sqlite_counts()
+    status_store.update_data_flow(local_total=total_count, waiting_upload=unsynced_count)
     if unsynced_count == 0:
+        logger.info("SQLite -> MySQL sync: 0 unsynced rows to send")
         return True
 
     # Enforce DB_RETRY_INTERVAL_SEC (120 s) so we never hammer a down MySQL server
@@ -349,6 +408,7 @@ def sync_sqlite_to_mysql():
         elapsed = time.monotonic() - _last_mysql_fail_ts
         if elapsed < db_retry_sec:
             remaining = int(db_retry_sec - elapsed)
+            status_store.set_system_status("mysql", "Retrying")
             logger.warning(
                 "MySQL reconnect backoff active (%ds remaining of %ds); %d SQLite rows buffered",
                 remaining,
@@ -376,7 +436,9 @@ def sync_sqlite_to_mysql():
                 target_table,
                 extra=GREEN_EXTRA,
             )
+            status_store.add_event("Cloud MySQL reconnected", level="OK")
             _mysql_was_down = False
+        status_store.set_system_status("mysql", "Connected")
 
         if test_mode and not _test_table_verified:
             ensure_test_table_exists(mysql_conn, target_table)
@@ -433,6 +495,17 @@ def sync_sqlite_to_mysql():
 
             total_synced += len(row_ids)
 
+        new_unsynced, new_total = get_sqlite_counts()
+        status_store.update_data_flow(
+            local_total=new_total,
+            waiting_upload=new_unsynced,
+            last_upload_at=datetime.now().strftime("%H:%M:%S"),
+            last_upload_count=total_synced,
+        )
+        status_store.add_event(
+            f"Uploaded {total_synced} row(s) to {target_table}",
+            level="OK",
+        )
         logger.info(
             "Synced %d SQLite row(s) to cloud MySQL table '%s' (TEST_MODE=%s)",
             total_synced,
@@ -445,6 +518,7 @@ def sync_sqlite_to_mysql():
         mysql_failed = True
         _last_mysql_fail_ts = time.monotonic()
         _mysql_was_down = True
+        status_store.set_system_status("mysql", "Retrying")
         logger.exception("Cloud MySQL sync error (next retry in %ds): %s", db_retry_sec, err)
         return False
     except Exception as exc:
@@ -452,6 +526,7 @@ def sync_sqlite_to_mysql():
         sqlite_failed = True
         _last_mysql_fail_ts = time.monotonic()
         _mysql_was_down = True
+        status_store.set_system_status("mysql", "Retrying")
         logger.exception("Unexpected error during SQLite -> MySQL sync: %s", exc)
         return False
     finally:

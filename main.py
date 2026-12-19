@@ -1,6 +1,7 @@
 from datetime import datetime
 import json
 import logging
+import os
 import signal
 import sys
 import threading
@@ -13,6 +14,7 @@ configure_logging()
 import pyads  # noqa: E402
 
 from config_loader import load_config  # noqa: E402
+from dashboard import DashboardEventHandler, start_dashboard_thread, status_store  # noqa: E402
 import database as db  # noqa: E402
 import gvl  # noqa: E402
 import mqtt_service as mqtt  # noqa: E402
@@ -22,12 +24,12 @@ import telegram_service as tg  # noqa: E402
 logger = logging.getLogger(__name__)
 
 HEARTBEAT_INTERVAL_SECONDS = 300.0
-PLC_ERROR_LOG_INTERVAL_SECONDS = 60.0
 _CLEANUP_INTERVAL_SECONDS = 3600.0
+_INITIAL_SYNC_DELAY_SECONDS = 5.0
 
 _stop_event = threading.Event()
 _plc_connections = {}
-_plc_offline_log_times = {}
+_plc_offline_logged = set()
 _plc_backoff = {}
 
 _state_lock = threading.Lock()
@@ -37,9 +39,25 @@ _db_thread = None
 _db_thread_lock = threading.Lock()
 
 
-def _apply_config_to_modules(cfg):
+def _is_dashboard_enabled(cfg):
+    """Determine whether the live terminal dashboard should be active."""
+    if "--no-dashboard" in sys.argv:
+        return False
+    env_flag = os.environ.get("CENTAURUS_NO_DASHBOARD", "").strip().lower()
+    if env_flag in ("1", "true", "yes"):
+        return False
+    return bool(cfg.get("DASHBOARD_ENABLED", True))
+
+
+def _apply_config_to_modules(cfg, dashboard_enabled=True):
     """Propagate validated config.json settings to all runtime modules."""
-    log_file, error_log_file = configure_logging(cfg.get("logging"))
+    event_handler = DashboardEventHandler(status_store) if dashboard_enabled else None
+    log_file, error_log_file = configure_logging(
+        cfg.get("logging"),
+        console_enabled=not dashboard_enabled,
+        event_handler=event_handler,
+    )
+    status_store.configure(cfg)
     db.configure(cfg)
     mqtt.configure(cfg)
     tg.configure(cfg)
@@ -47,17 +65,21 @@ def _apply_config_to_modules(cfg):
     plc_cfg = cfg.get("plc", {})
     gvl.controller_port = int(plc_cfg.get("port", gvl.controller_port))
 
-    # Map controller ports from config.json onto gvl.parameter_list controllers
-    cfg_ports = {
-        c.get("controller_net_id"): int(c.get("port", gvl.controller_port))
+    # Map controller names and ports from config.json onto gvl.parameter_list (single source of truth)
+    cfg_controllers = {
+        c.get("controller_net_id"): c
         for c in plc_cfg.get("controllers", [])
         if c.get("controller_net_id")
     }
     for device_type in gvl.parameter_list:
         for ctrl in device_type.get("controllers", []):
             net_id = ctrl.get("controller_net_id")
-            if net_id in cfg_ports:
-                ctrl["port"] = cfg_ports[net_id]
+            if net_id in cfg_controllers:
+                cfg_ctrl = cfg_controllers[net_id]
+                if cfg_ctrl.get("controller_name"):
+                    ctrl["controller_name"] = cfg_ctrl["controller_name"]
+                if cfg_ctrl.get("port") is not None:
+                    ctrl["port"] = int(cfg_ctrl["port"])
 
     mqtt_cfg = cfg.get("mqtt", {})
     gvl.mqtt_broker_details = {
@@ -104,39 +126,50 @@ def _close_all_plc_connections():
         _close_plc_connection(net_id)
 
 
-def _record_plc_failure(net_id, err):
-    """Apply per-controller exponential backoff so one failed PLC never blocks others."""
+def _record_plc_failure(net_id, name, err):
+    """Apply per-controller exponential backoff and log once per Online->Offline transition."""
     now = time.monotonic()
     state = _plc_backoff.get(net_id, {"failures": 0, "next_retry": 0.0})
     failures = state["failures"] + 1
     backoff_sec = min(2.0 * (2 ** (failures - 1)), 60.0)
-    _plc_backoff[net_id] = {"failures": failures, "next_retry": now + backoff_sec}
+    next_retry = now + backoff_sec
+    _plc_backoff[net_id] = {"failures": failures, "next_retry": next_retry}
 
-    last_logged = _plc_offline_log_times.get(net_id)
-    if last_logged is None or (now - last_logged) >= PLC_ERROR_LOG_INTERVAL_SECONDS:
-        _plc_offline_log_times[net_id] = now
+    status_store.update_plc_status(net_id, name, online=False, next_retry_mono=next_retry)
+
+    if net_id not in _plc_offline_logged:
+        _plc_offline_logged.add(net_id)
         logger.warning(
-            "PLC %s unreachable/error (failures=%d, retry in %.0fs): %s",
+            "PLC %s (%s) went offline (retry in %.0fs): %s",
+            name,
             net_id,
-            failures,
             backoff_sec,
             err,
         )
     _close_plc_connection(net_id)
 
 
-def _clear_plc_failure(net_id):
+def _clear_plc_failure(net_id, name):
     """Reset backoff state when a PLC controller responds normally."""
-    if net_id in _plc_backoff:
-        _plc_backoff.pop(net_id, None)
-    if net_id in _plc_offline_log_times:
-        _plc_offline_log_times.pop(net_id, None)
-        logger.info("PLC controller %s reconnected and is back online", net_id)
+    was_offline = (net_id in _plc_backoff) or (net_id in _plc_offline_logged)
+    _plc_backoff.pop(net_id, None)
+    _plc_offline_logged.discard(net_id)
+
+    status_store.update_plc_status(
+        net_id,
+        name,
+        online=True,
+        last_read_at=datetime.now().strftime("%H:%M:%S"),
+    )
+    if was_offline:
+        logger.info("PLC controller %s (%s) reconnected and is back online", name, net_id)
+        status_store.add_event(f"PLC {name} is back online", level="OK")
 
 
 def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_db_data, default_port):
     """Read all configured items/parameters for one PLC controller safely."""
     net_id = controller.get("controller_net_id")
+    name = controller.get("controller_name") or net_id
     if not net_id:
         logger.warning("Skipping controller entry missing controller_net_id: %s", controller)
         return False
@@ -150,7 +183,7 @@ def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_d
     try:
         plc_obj = _get_or_open_plc_connection(net_id, port)
     except Exception as exc:
-        _record_plc_failure(net_id, exc)
+        _record_plc_failure(net_id, name, exc)
         return False
 
     ads_errors = 0
@@ -168,7 +201,7 @@ def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_d
                 mqtt_name = param.get("MQTTVariableName")
                 data_type = param.get("PLCVariableDataType")
                 if not var_name or not mqtt_name or data_type is None:
-                    logger.warning("Skipping incomplete parameter config on %s: %s", net_id, param)
+                    logger.warning("Skipping incomplete parameter config on %s (%s): %s", name, net_id, param)
                     continue
 
                 try:
@@ -180,22 +213,22 @@ def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_d
                         item_has_db_value = True
                 except pyads.ADSError as exc:
                     ads_errors += 1
-                    logger.warning("ADS read error on %s for GVL.%s: %s", net_id, var_name, exc)
+                    logger.warning("ADS read error on %s (%s) GVL.%s: %s", name, net_id, var_name, exc)
                     if ads_errors >= 3:
-                        _record_plc_failure(net_id, exc)
+                        _record_plc_failure(net_id, name, exc)
                         return False
                 except Exception as exc:
-                    logger.exception("Unexpected error reading %s GVL.%s: %s", net_id, var_name, exc)
-                    _record_plc_failure(net_id, exc)
+                    logger.exception("Unexpected error reading %s (%s) GVL.%s: %s", name, net_id, var_name, exc)
+                    _record_plc_failure(net_id, name, exc)
                     return False
 
             if dtype_name == "waterTanks" and item_has_db_value:
                 water_tanks_db_data.append(item_table_data)
         except Exception as exc:
-            logger.exception("Error processing item on controller %s: %s", net_id, exc)
+            logger.exception("Error processing item on controller %s (%s): %s", name, net_id, exc)
 
     if ads_errors == 0:
-        _clear_plc_failure(net_id)
+        _clear_plc_failure(net_id, name)
     return True
 
 
@@ -212,10 +245,21 @@ def _sync_worker(cfg):
         bool(cfg.get("TEST_MODE", True)),
     )
 
+    # Run one initial sync a few seconds after startup for quick verification
+    status_store.update_data_flow(next_upload_mono=time.monotonic() + _INITIAL_SYNC_DELAY_SECONDS)
+    if not _stop_event.wait(_INITIAL_SYNC_DELAY_SECONDS):
+        try:
+            with _state_lock:
+                _sync_last_beat = time.monotonic()
+            db.sync_sqlite_to_mysql()
+        except Exception as exc:
+            logger.exception("Initial SQLite -> MySQL sync failed: %s", exc)
+
     while not _stop_event.is_set():
         with _state_lock:
             _sync_last_beat = time.monotonic()
 
+        status_store.update_data_flow(next_upload_mono=time.monotonic() + sync_interval)
         # Wait for SYNC_INTERVAL_SEC or until shutdown
         if _stop_event.wait(sync_interval):
             break
@@ -344,6 +388,9 @@ def data_retrieval_repeater(cfg):
                             default_port,
                         ):
                             connected_controllers += 1
+                        # Reset watchdog after EACH PLC read so slow/offline PLCs don't trigger false alerts
+                        with _state_lock:
+                            _poll_last_beat = time.monotonic()
 
                     if publish_requested:
                         topic = cfg.get("mqtt", {}).get("topic") or device_type.get("mqtt_topic")
@@ -364,6 +411,9 @@ def data_retrieval_repeater(cfg):
             # Save PLC readings to local SQLite immediately on every read
             if water_tanks_db_data:
                 db.save_tank_readings_to_sqlite(water_tanks_db_data, dt_str=dt_str)
+
+            unsynced_count, total_sqlite = db.get_sqlite_counts()
+            status_store.update_data_flow(local_total=total_sqlite, waiting_upload=unsynced_count)
 
             last_heartbeat = _log_heartbeat_if_due(
                 last_heartbeat,
@@ -390,16 +440,24 @@ def main():
         signal.signal(signal.SIGTERM, _handle_shutdown_signal)
 
     cfg = load_config()
-    log_file, error_log_file = _apply_config_to_modules(cfg)
+    dashboard_enabled = _is_dashboard_enabled(cfg)
+    log_file, error_log_file = _apply_config_to_modules(cfg, dashboard_enabled=dashboard_enabled)
 
     logger.info("=" * 80)
     logger.info(
-        "Starting Centaurus water tank telemetry service (poll=%.1fs, sync=%ds, test_mode=%s)",
+        "Starting Centaurus water tank telemetry service (poll=%.1fs, sync=%ds, test_mode=%s, dashboard=%s)",
         float(cfg.get("POLL_INTERVAL_SEC", 2.0)),
         int(cfg.get("SYNC_INTERVAL_SEC", 420)),
         bool(cfg.get("TEST_MODE", True)),
+        dashboard_enabled,
     )
     logger.info("Log files: main=%s | errors=%s", log_file, error_log_file)
+
+    # Verify cloud MySQL connectivity and tables at startup without stopping the app on failure
+    db.verify_cloud_mysql_startup()
+
+    if dashboard_enabled:
+        start_dashboard_thread(_stop_event, refresh_sec=cfg.get("DASHBOARD_REFRESH_SEC", 3))
 
     _start_sync_worker(cfg)
     watchdog_thread = threading.Thread(

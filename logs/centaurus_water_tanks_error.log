@@ -50,3 +50,18 @@ Traceback (most recent call last):
     ...<6 lines>...
     ) from err
 mysql.connector.errors.InterfaceError: 2003: Can't connect to MySQL server on '127.0.0.1:33999' (timed out)
+2026-12-19 11:10:41 | ERROR    | MainThread      | database       | Cloud MySQL startup check failed (next retry in 120s): Simulated MySQL down
+2026-12-19 11:10:41 | ERROR    | dashboard-rende | dashboard      | Rich Live failed; falling back to ANSI dashboard: Simulated UI crash
+Traceback (most recent call last):
+  File "c:\Vishal\Centaurus\centaurus_water_tanks\dashboard.py", line 362, in _render_loop
+    _build_rich_renderable(status_store.snapshot()),
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python314\Lib\unittest\mock.py", line 1241, in _execute_mock_call
+    raise effect
+RuntimeError: Simulated UI crash

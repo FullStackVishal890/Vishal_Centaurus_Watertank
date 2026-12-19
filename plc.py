@@ -1,6 +1,8 @@
+from datetime import datetime
 import logging
 import time
 import pyads
+from dashboard import status_store
 import gvl
 
 logger = logging.getLogger(__name__)
@@ -58,12 +60,20 @@ def check_controller_availability(stop_event=None, max_attempts=3, default_port=
             try:
                 available = _check_single_controller(net_id, port)
                 if available:
+                    status_store.update_plc_status(
+                        net_id,
+                        name,
+                        online=True,
+                        last_read_at=datetime.now().strftime("%H:%M:%S"),
+                    )
                     logger.info("[OK]      %s (%s:%s)", name, net_id, port)
                 else:
+                    status_store.update_plc_status(net_id, name, online=False)
                     logger.warning("[NOT RDY] %s (%s:%s) reported available=False", name, net_id, port)
                     all_available = False
                     unavailable.append(f"{name} ({net_id})")
             except Exception as exc:
+                status_store.update_plc_status(net_id, name, online=False)
                 logger.warning("[OFFLINE] %s (%s:%s) - %s", name, net_id, port, exc)
                 all_available = False
                 unavailable.append(f"{name} ({net_id})")

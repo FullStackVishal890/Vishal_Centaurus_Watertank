@@ -20,6 +20,8 @@
   "POLL_INTERVAL_SEC": 2.0,
   "WATCHDOG_TIMEOUT_SEC": 60,
   "SQLITE_RETENTION_DAYS": 7,
+  "DASHBOARD_ENABLED": true,
+  "DASHBOARD_REFRESH_SEC": 3,
   "mqtt": {
     "host": "k0779d26.ala.asia-southeast1.emqxsl.com",
     "port": 8883,
@@ -47,7 +49,7 @@
     "port": 851,
     "controllers": [
       {
-        "controller_name": "DOMESTIC_PLC_PANEL",
+        "controller_name": "DOMESTIC-PLC-PANEL",
         "controller_net_id": "192.168.20.69.1.1",
         "port": 851
       },

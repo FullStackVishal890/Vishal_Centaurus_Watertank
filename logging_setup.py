@@ -79,8 +79,8 @@ def _install_exception_hooks():
         threading.excepthook = _thread_excepthook
 
 
-def configure_logging(log_cfg=None):
-    """Configure colored console output, main rotating file, and error-only rotating file."""
+def configure_logging(log_cfg=None, console_enabled=True, event_handler=None):
+    """Configure optional console output, main rotating file, and error-only rotating file."""
     log_cfg = log_cfg or {}
     base_dir = os.path.dirname(os.path.abspath(__file__))
     log_dir = os.environ.get("CENTAURUS_LOG_DIR") or log_cfg.get("dir", "logs")
@@ -106,10 +106,14 @@ def configure_logging(log_cfg=None):
     # Silence verbose third-party plugin registration logs from mysql.connector
     logging.getLogger("mysql.connector").setLevel(logging.WARNING)
 
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setLevel(log_level)
-    stream_handler.setFormatter(console_formatter)
-    root_logger.addHandler(stream_handler)
+    if console_enabled:
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setLevel(log_level)
+        stream_handler.setFormatter(console_formatter)
+        root_logger.addHandler(stream_handler)
+
+    if event_handler is not None:
+        root_logger.addHandler(event_handler)
 
     try:
         os.makedirs(log_dir, exist_ok=True)
