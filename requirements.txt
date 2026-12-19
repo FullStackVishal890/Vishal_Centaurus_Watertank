@@ -1,0 +1,6 @@
+pyads>=3.4.0
+mysql-connector-python>=9.0.0
+paho-mqtt>=2.1.0
+requests>=2.32.0
+colorama>=0.4.6
+pymongo>=4.10.0

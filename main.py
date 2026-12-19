@@ -1,138 +1,73 @@
+from datetime import datetime
 import json
 import logging
-from logging.handlers import RotatingFileHandler
-import os
-import queue
 import signal
 import sys
 import threading
 import time
-from datetime import datetime
 
-LOG_DIR = os.environ.get(
-    "CENTAURUS_LOG_DIR",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs"),
-)
-LOG_FILE = os.path.join(LOG_DIR, "centaurus_water_tanks.log")
-ERROR_LOG_FILE = os.path.join(LOG_DIR, "centaurus_water_tanks_error.log")
-LOG_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
-LOG_BACKUP_COUNT = 5
-
-
-def _resolve_log_level():
-    """Resolve log level from CENTAURUS_LOG_LEVEL env var, defaulting to INFO."""
-    level_name = os.environ.get("CENTAURUS_LOG_LEVEL", "INFO").strip().upper()
-    level = getattr(logging, level_name, None)
-    return level if isinstance(level, int) else logging.INFO
-
-
-def _install_exception_hooks():
-    """Ensure uncaught main-thread and worker-thread exceptions are written to logs."""
-    def _sys_excepthook(exc_type, exc_value, exc_traceback):
-        if issubclass(exc_type, KeyboardInterrupt):
-            sys.__excepthook__(exc_type, exc_value, exc_traceback)
-            return
-        logging.getLogger(__name__).critical(
-            "Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback)
-        )
-
-    def _thread_excepthook(args):
-        if issubclass(args.exc_type, SystemExit):
-            return
-        logging.getLogger(__name__).critical(
-            "Uncaught exception in thread %s",
-            args.thread.name if args.thread else "unknown",
-            exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
-        )
-
-    sys.excepthook = _sys_excepthook
-    if hasattr(threading, "excepthook"):
-        threading.excepthook = _thread_excepthook
-
-
-class _CleanLogFormatter(logging.Formatter):
-    """Align log columns and normalize noisy logger/thread names for readability."""
-
-    def format(self, record):
-        record.logger_label = "main" if record.name == "__main__" else record.name
-        thread_name = (record.threadName or "MainThread").rstrip("-")
-        if len(thread_name) > 15:
-            thread_name = thread_name[:15]
-        record.thread_label = thread_name
-        return super().format(record)
-
-
-def _configure_logging():
-    """Configure unified stdout, main rotating file, and error-only rotating file logging."""
-    formatter = _CleanLogFormatter(
-        "%(asctime)s | %(levelname)-8s | %(thread_label)-15s | %(logger_label)-12s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-    log_level = _resolve_log_level()
-
-    root_logger = logging.getLogger()
-    root_logger.setLevel(log_level)
-    root_logger.handlers.clear()
-
-    # Silence verbose third-party plugin registration logs from mysql.connector
-    logging.getLogger("mysql.connector").setLevel(logging.WARNING)
-
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setLevel(log_level)
-    stream_handler.setFormatter(formatter)
-    root_logger.addHandler(stream_handler)
-
-    try:
-        os.makedirs(LOG_DIR, exist_ok=True)
-        file_handler = RotatingFileHandler(
-            LOG_FILE,
-            maxBytes=LOG_MAX_BYTES,
-            backupCount=LOG_BACKUP_COUNT,
-            encoding="utf-8",
-        )
-        file_handler.setLevel(log_level)
-        file_handler.setFormatter(formatter)
-        root_logger.addHandler(file_handler)
-
-        error_handler = RotatingFileHandler(
-            ERROR_LOG_FILE,
-            maxBytes=LOG_MAX_BYTES,
-            backupCount=LOG_BACKUP_COUNT,
-            encoding="utf-8",
-        )
-        error_handler.setLevel(logging.ERROR)
-        error_handler.setFormatter(formatter)
-        root_logger.addHandler(error_handler)
-    except OSError as e:
-        root_logger.warning("Failed to initialize file logging at %s: %s", LOG_FILE, e)
-
-    _install_exception_hooks()
-
-
-_configure_logging()
+# Configure default logging early so config_loader validation messages are captured
+from logging_setup import configure_logging
+configure_logging()
 
 import pyads  # noqa: E402
 
+from config_loader import load_config  # noqa: E402
 import database as db  # noqa: E402
 import gvl  # noqa: E402
 import mqtt_service as mqtt  # noqa: E402
 import plc  # noqa: E402
+import telegram_service as tg  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-POLL_INTERVAL_SECONDS = 2.0
-ERROR_RETRY_SECONDS = 5.0
-PLC_ERROR_LOG_INTERVAL_SECONDS = 60.0
 HEARTBEAT_INTERVAL_SECONDS = 300.0
+PLC_ERROR_LOG_INTERVAL_SECONDS = 60.0
+_CLEANUP_INTERVAL_SECONDS = 3600.0
 
 _stop_event = threading.Event()
-_db_queue = queue.Queue(maxsize=50)
 _plc_connections = {}
 _plc_offline_log_times = {}
+_plc_backoff = {}
 
-_bucket_lock = threading.Lock()
-_last_written_bucket = None
-_inflight_bucket = None
+_state_lock = threading.Lock()
+_poll_last_beat = time.monotonic()
+_sync_last_beat = time.monotonic()
+_db_thread = None
+_db_thread_lock = threading.Lock()
+
+
+def _apply_config_to_modules(cfg):
+    """Propagate validated config.json settings to all runtime modules."""
+    log_file, error_log_file = configure_logging(cfg.get("logging"))
+    db.configure(cfg)
+    mqtt.configure(cfg)
+    tg.configure(cfg)
+
+    plc_cfg = cfg.get("plc", {})
+    gvl.controller_port = int(plc_cfg.get("port", gvl.controller_port))
+
+    # Map controller ports from config.json onto gvl.parameter_list controllers
+    cfg_ports = {
+        c.get("controller_net_id"): int(c.get("port", gvl.controller_port))
+        for c in plc_cfg.get("controllers", [])
+        if c.get("controller_net_id")
+    }
+    for device_type in gvl.parameter_list:
+        for ctrl in device_type.get("controllers", []):
+            net_id = ctrl.get("controller_net_id")
+            if net_id in cfg_ports:
+                ctrl["port"] = cfg_ports[net_id]
+
+    mqtt_cfg = cfg.get("mqtt", {})
+    gvl.mqtt_broker_details = {
+        "server_url": mqtt_cfg.get("host", ""),
+        "port": mqtt_cfg.get("port", 8883),
+        "ssl_port": mqtt_cfg.get("ssl_port", 8883),
+        "user": mqtt_cfg.get("username", ""),
+        "pass": mqtt_cfg.get("password", ""),
+    }
+    return log_file, error_log_file
 
 
 def _get_or_open_plc_connection(net_id, port):
@@ -159,8 +94,8 @@ def _close_plc_connection(net_id):
         try:
             conn.close()
             logger.info("Closed ADS connection to PLC %s", net_id)
-        except Exception as e:
-            logger.debug("Error closing PLC connection %s: %s", net_id, e)
+        except Exception as exc:
+            logger.debug("Error closing PLC connection %s: %s", net_id, exc)
 
 
 def _close_all_plc_connections():
@@ -169,115 +104,63 @@ def _close_all_plc_connections():
         _close_plc_connection(net_id)
 
 
-def _db_worker():
-    """Background worker that syncs buffered local data and persists 10-minute snapshots."""
-    global _last_written_bucket, _inflight_bucket
+def _record_plc_failure(net_id, err):
+    """Apply per-controller exponential backoff so one failed PLC never blocks others."""
+    now = time.monotonic()
+    state = _plc_backoff.get(net_id, {"failures": 0, "next_retry": 0.0})
+    failures = state["failures"] + 1
+    backoff_sec = min(2.0 * (2 ** (failures - 1)), 60.0)
+    _plc_backoff[net_id] = {"failures": failures, "next_retry": now + backoff_sec}
 
-    logger.info("DB sync worker started")
-    while not _stop_event.is_set() or not _db_queue.empty():
-        try:
-            bucket, tank_records = _db_queue.get(timeout=1.0)
-        except queue.Empty:
-            continue
-        except Exception as e:
-            logger.exception("Unexpected error reading DB queue: %s", e)
-            continue
-
-        try:
-            db.transfer_and_delete_data(
-                db.local_conn_params,
-                db.cloud_conn_params,
-                db.local_table,
-                db.cloud_table,
-            )
-            saved = db.insert_tank_records_batch(tank_records)
-            if not saved:
-                logger.error("Failed to save 10-minute tank snapshot for bucket %s", bucket)
-            with _bucket_lock:
-                if saved:
-                    _last_written_bucket = bucket
-                _inflight_bucket = None
-        except Exception as e:
-            logger.exception("Unhandled error in DB worker: %s", e)
-            with _bucket_lock:
-                _inflight_bucket = None
-        finally:
-            try:
-                _db_queue.task_done()
-            except ValueError:
-                pass
-    logger.info("DB sync worker stopped")
-
-
-def _enqueue_tank_snapshot(dt, complete_database_data):
-    """Queue a 10-minute tank snapshot once per 10-minute bucket without blocking PLC/MQTT."""
-    global _last_written_bucket, _inflight_bucket
-
-    if not complete_database_data:
-        return
-
-    # Trigger within the first 2 minutes of each 10-minute mark so slow cycles don't miss a slot
-    if dt.minute % 10 > 1:
-        return
-
-    bucket = (dt.year, dt.month, dt.day, dt.hour, dt.minute // 10)
-    with _bucket_lock:
-        if bucket == _last_written_bucket or bucket == _inflight_bucket:
-            return
-        _inflight_bucket = bucket
-
-    try:
-        _db_queue.put_nowait((bucket, list(complete_database_data)))
-        logger.info(
-            "Queued 10-minute tank snapshot for bucket %s (%d tanks)",
-            bucket,
-            len(complete_database_data),
+    last_logged = _plc_offline_log_times.get(net_id)
+    if last_logged is None or (now - last_logged) >= PLC_ERROR_LOG_INTERVAL_SECONDS:
+        _plc_offline_log_times[net_id] = now
+        logger.warning(
+            "PLC %s unreachable/error (failures=%d, retry in %.0fs): %s",
+            net_id,
+            failures,
+            backoff_sec,
+            err,
         )
-    except queue.Full:
-        logger.error("DB write queue is full; falling back to synchronous local insert")
-        with _bucket_lock:
-            _inflight_bucket = None
-        try:
-            if db.insert_tank_batch_to_local(complete_database_data):
-                with _bucket_lock:
-                    _last_written_bucket = bucket
-        except Exception as e:
-            logger.exception("Fallback local insert failed: %s", e)
-    except Exception as e:
-        logger.exception("Failed to enqueue DB snapshot: %s", e)
-        with _bucket_lock:
-            _inflight_bucket = None
+    _close_plc_connection(net_id)
 
 
-def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_db_data):
+def _clear_plc_failure(net_id):
+    """Reset backoff state when a PLC controller responds normally."""
+    if net_id in _plc_backoff:
+        _plc_backoff.pop(net_id, None)
+    if net_id in _plc_offline_log_times:
+        _plc_offline_log_times.pop(net_id, None)
+        logger.info("PLC controller %s reconnected and is back online", net_id)
+
+
+def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_db_data, default_port):
     """Read all configured items/parameters for one PLC controller safely."""
     net_id = controller.get("controller_net_id")
     if not net_id:
         logger.warning("Skipping controller entry missing controller_net_id: %s", controller)
         return False
 
-    try:
-        plc_obj = _get_or_open_plc_connection(net_id, gvl.controller_port)
-        if net_id in _plc_offline_log_times:
-            _plc_offline_log_times.pop(net_id, None)
-            logger.info("PLC controller %s reconnected and is back online", net_id)
-    except Exception as e:
-        now = time.monotonic()
-        last_logged = _plc_offline_log_times.get(net_id)
-        if last_logged is None or (now - last_logged) >= PLC_ERROR_LOG_INTERVAL_SECONDS:
-            _plc_offline_log_times[net_id] = now
-            logger.warning(
-                "Failed to open ADS connection to %s (throttled to %.0fs): %s",
-                net_id,
-                PLC_ERROR_LOG_INTERVAL_SECONDS,
-                e,
-            )
-        _close_plc_connection(net_id)
+    # Respect per-controller backoff without blocking healthy controllers
+    state = _plc_backoff.get(net_id)
+    if state and time.monotonic() < state["next_retry"]:
         return False
 
+    port = int(controller.get("port", default_port))
+    try:
+        plc_obj = _get_or_open_plc_connection(net_id, port)
+    except Exception as exc:
+        _record_plc_failure(net_id, exc)
+        return False
+
+    ads_errors = 0
     for item in controller.get("items", []):
         try:
-            item_table_data = {"id": item["id"], "name": item["name"]}
+            item_table_data = {
+                "id": item["id"],
+                "name": item["name"],
+                "controller_net_id": net_id,
+            }
             item_has_db_value = False
 
             for param in item.get("parameters", []):
@@ -295,50 +178,149 @@ def _poll_single_controller(controller, dtype_name, data_sendable, water_tanks_d
                     if "columnName" in param and dtype_name == "waterTanks":
                         item_table_data[param["columnName"]] = value
                         item_has_db_value = True
-                except pyads.ADSError as e:
-                    logger.warning("ADS read error on %s for GVL.%s: %s", net_id, var_name, e)
-                except Exception as e:
-                    logger.warning("Unexpected error reading %s GVL.%s: %s", net_id, var_name, e)
-                    _close_plc_connection(net_id)
+                except pyads.ADSError as exc:
+                    ads_errors += 1
+                    logger.warning("ADS read error on %s for GVL.%s: %s", net_id, var_name, exc)
+                    if ads_errors >= 3:
+                        _record_plc_failure(net_id, exc)
+                        return False
+                except Exception as exc:
+                    logger.exception("Unexpected error reading %s GVL.%s: %s", net_id, var_name, exc)
+                    _record_plc_failure(net_id, exc)
                     return False
 
             if dtype_name == "waterTanks" and item_has_db_value:
                 water_tanks_db_data.append(item_table_data)
-        except Exception as e:
-            logger.exception("Error processing item on controller %s: %s", net_id, e)
+        except Exception as exc:
+            logger.exception("Error processing item on controller %s: %s", net_id, exc)
 
+    if ads_errors == 0:
+        _clear_plc_failure(net_id)
     return True
 
 
+def _sync_worker(cfg):
+    """Background worker that syncs local SQLite -> cloud MySQL every SYNC_INTERVAL_SEC."""
+    global _sync_last_beat
+    sync_interval = int(cfg.get("SYNC_INTERVAL_SEC", 420))
+    last_cleanup = time.monotonic()
+
+    logger.info(
+        "SQLite -> MySQL sync worker started (interval=%ds, batch=%d, test_mode=%s)",
+        sync_interval,
+        int(cfg.get("SYNC_BATCH_SIZE", 500)),
+        bool(cfg.get("TEST_MODE", True)),
+    )
+
+    while not _stop_event.is_set():
+        with _state_lock:
+            _sync_last_beat = time.monotonic()
+
+        # Wait for SYNC_INTERVAL_SEC or until shutdown
+        if _stop_event.wait(sync_interval):
+            break
+
+        try:
+            with _state_lock:
+                _sync_last_beat = time.monotonic()
+            db.sync_sqlite_to_mysql()
+
+            now = time.monotonic()
+            if (now - last_cleanup) >= _CLEANUP_INTERVAL_SECONDS:
+                db.cleanup_old_synced_rows()
+                last_cleanup = now
+        except Exception as exc:
+            logger.exception("Unhandled error in SQLite -> MySQL sync worker: %s", exc)
+
+    # Attempt one final flush on graceful shutdown if there is no active MySQL backoff
+    try:
+        db.sync_sqlite_to_mysql()
+    except Exception as exc:
+        logger.exception("Final shutdown sync attempt failed: %s", exc)
+    logger.info("SQLite -> MySQL sync worker stopped")
+
+
+def _start_sync_worker(cfg):
+    """Start (or restart) the SQLite -> MySQL sync worker thread."""
+    global _db_thread
+    with _db_thread_lock:
+        if _db_thread is not None and _db_thread.is_alive():
+            return _db_thread
+        _db_thread = threading.Thread(
+            target=_sync_worker,
+            args=(cfg,),
+            name="db-sync-worker",
+            daemon=False,
+        )
+        _db_thread.start()
+        return _db_thread
+
+
+def _watchdog_worker(cfg):
+    """Monitor polling and sync worker liveness; auto-restart sync worker if it crashes."""
+    watchdog_timeout = int(cfg.get("WATCHDOG_TIMEOUT_SEC", 60))
+    check_interval = max(5.0, min(15.0, watchdog_timeout / 4.0))
+
+    logger.info("Watchdog started (timeout=%ds)", watchdog_timeout)
+    while not _stop_event.is_set():
+        try:
+            with _db_thread_lock:
+                sync_alive = _db_thread is not None and _db_thread.is_alive()
+
+            if not sync_alive and not _stop_event.is_set():
+                logger.error("Watchdog detected dead db-sync-worker thread; auto-restarting...")
+                tg.send_telegram_alert("Centaurus Water Tanks: db-sync-worker crashed and was restarted.")
+                _start_sync_worker(cfg)
+
+            with _state_lock:
+                poll_age = time.monotonic() - _poll_last_beat
+
+            if poll_age > watchdog_timeout:
+                logger.warning(
+                    "Watchdog: PLC polling loop heartbeat stale (%.1fs > %ds)",
+                    poll_age,
+                    watchdog_timeout,
+                )
+        except Exception as exc:
+            logger.exception("Error in watchdog loop: %s", exc)
+
+        _stop_event.wait(check_interval)
+    logger.info("Watchdog stopped")
+
+
 def _log_heartbeat_if_due(last_heartbeat, total_controllers, connected_controllers, tank_count):
-    """Emit a periodic health summary so normal operation and queue depth are observable."""
+    """Emit a periodic health summary so normal operation and SQLite buffer depth are observable."""
     now = time.monotonic()
     if (now - last_heartbeat) < HEARTBEAT_INTERVAL_SECONDS:
         return last_heartbeat
 
-    with _bucket_lock:
-        last_bucket = _last_written_bucket
-
+    unsynced, total_sqlite = db.get_sqlite_counts()
     logger.info(
         "Heartbeat: controllers=%d/%d connected, tanks_polled=%d, mqtt_connected=%s, "
-        "db_queue=%d, last_db_bucket=%s",
+        "sqlite_unsynced=%d, sqlite_total=%d",
         connected_controllers,
         total_controllers,
         tank_count,
         mqtt.is_connected(),
-        _db_queue.qsize(),
-        last_bucket,
+        unsynced,
+        total_sqlite,
     )
     return now
 
 
-def data_retrieval_repeater():
-    """Poll PLC controllers continuously, publish MQTT on demand, and queue 10-min DB writes."""
+def data_retrieval_repeater(cfg):
+    """Poll PLC controllers continuously, save to SQLite immediately, and publish MQTT on demand."""
+    global _poll_last_beat
+    poll_interval = float(cfg.get("POLL_INTERVAL_SEC", 2.0))
+    default_port = int(cfg.get("plc", {}).get("port", gvl.controller_port))
     last_heartbeat = time.monotonic()
 
     while not _stop_event.is_set():
+        with _state_lock:
+            _poll_last_beat = time.monotonic()
+
         try:
-            dt = datetime.now()
+            dt_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             publish_requested = gvl.consume_mqtt_publish_request()
             water_tanks_db_data = []
             total_controllers = 0
@@ -359,11 +341,12 @@ def data_retrieval_repeater():
                             dtype_name,
                             data_sendable,
                             water_tanks_db_data,
+                            default_port,
                         ):
                             connected_controllers += 1
 
                     if publish_requested:
-                        topic = device_type.get("mqtt_topic")
+                        topic = cfg.get("mqtt", {}).get("topic") or device_type.get("mqtt_topic")
                         if topic:
                             payload_json = json.dumps(data_sendable)
                             logger.info(
@@ -375,11 +358,12 @@ def data_retrieval_repeater():
                             mqtt.publish(topic, payload_json)
                         else:
                             logger.warning("Missing mqtt_topic for device_type %s", dtype_name)
-                except Exception as e:
-                    logger.exception("Error processing device_type cycle: %s", e)
+                except Exception as exc:
+                    logger.exception("Error processing device_type cycle: %s", exc)
 
+            # Save PLC readings to local SQLite immediately on every read
             if water_tanks_db_data:
-                _enqueue_tank_snapshot(dt, water_tanks_db_data)
+                db.save_tank_readings_to_sqlite(water_tanks_db_data, dt_str=dt_str)
 
             last_heartbeat = _log_heartbeat_if_due(
                 last_heartbeat,
@@ -387,10 +371,10 @@ def data_retrieval_repeater():
                 connected_controllers,
                 len(water_tanks_db_data),
             )
-        except Exception as e:
-            logger.exception("Unexpected error in data_retrieval_repeater iteration: %s", e)
+        except Exception as exc:
+            logger.exception("Unexpected error in data_retrieval_repeater iteration: %s", exc)
 
-        _stop_event.wait(POLL_INTERVAL_SECONDS)
+        _stop_event.wait(poll_interval)
 
 
 def _handle_shutdown_signal(signum, _frame):
@@ -405,44 +389,59 @@ def main():
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_shutdown_signal)
 
+    cfg = load_config()
+    log_file, error_log_file = _apply_config_to_modules(cfg)
+
     logger.info("=" * 80)
     logger.info(
-        "Starting Centaurus water tank telemetry service (poll=%.1fs, level=%s)",
-        POLL_INTERVAL_SECONDS,
-        logging.getLevelName(_resolve_log_level()),
+        "Starting Centaurus water tank telemetry service (poll=%.1fs, sync=%ds, test_mode=%s)",
+        float(cfg.get("POLL_INTERVAL_SEC", 2.0)),
+        int(cfg.get("SYNC_INTERVAL_SEC", 420)),
+        bool(cfg.get("TEST_MODE", True)),
     )
-    logger.info("Log files: main=%s | errors=%s", LOG_FILE, ERROR_LOG_FILE)
-    db_thread = threading.Thread(target=_db_worker, name="db-sync-worker", daemon=False)
-    db_thread.start()
+    logger.info("Log files: main=%s | errors=%s", log_file, error_log_file)
+
+    _start_sync_worker(cfg)
+    watchdog_thread = threading.Thread(
+        target=_watchdog_worker,
+        args=(cfg,),
+        name="watchdog",
+        daemon=True,
+    )
+    watchdog_thread.start()
 
     try:
+        # Non-blocking MQTT connect so unreachable broker never blocks PLC/SQLite/MySQL
+        mqtt.connect(stop_event=_stop_event)
+
         while not _stop_event.is_set():
             try:
-                if not mqtt.connect(stop_event=_stop_event):
-                    logger.info("MQTT connect aborted due to shutdown signal")
-                    break
-
-                # Startup availability check logs offline PLCs without permanently blocking healthy ones
-                plc.check_controller_availability(stop_event=_stop_event, max_attempts=3)
+                plc.check_controller_availability(
+                    stop_event=_stop_event,
+                    max_attempts=1,
+                    default_port=cfg.get("plc", {}).get("port", gvl.controller_port),
+                )
                 if _stop_event.is_set():
                     break
 
                 logger.info("Entering PLC polling loop")
-                data_retrieval_repeater()
-            except Exception as e:
+                data_retrieval_repeater(cfg)
+            except Exception as exc:
                 logger.exception(
-                    "Unexpected error in main supervision loop; restarting in %.0fs: %s",
-                    ERROR_RETRY_SECONDS,
-                    e,
+                    "Unexpected error in main supervision loop; restarting in 5s: %s",
+                    exc,
                 )
                 _close_all_plc_connections()
-                if _stop_event.wait(ERROR_RETRY_SECONDS):
+                if _stop_event.wait(5):
                     break
     finally:
         _stop_event.set()
         _close_all_plc_connections()
         mqtt.disconnect()
-        db_thread.join(timeout=15)
+        with _db_thread_lock:
+            thread_to_join = _db_thread
+        if thread_to_join is not None:
+            thread_to_join.join(timeout=15)
         logger.info("Centaurus water tank telemetry service stopped cleanly.")
 
 

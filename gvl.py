@@ -36,20 +36,10 @@ data_sendable = {
     "data": {},
 }
 
-mqtt_broker_details = {
-    "server_url": "k0779d26.ala.asia-southeast1.emqxsl.com",
-    "user": "centaurus_octopus",
-    "pass": "#cent@uru$_0ct0pus#",
-    "port": 8883,
-    "ssl_port": 8883,
-    "websockets_port": 8084,
-}
+# Loaded from config.json at startup (no secrets stored in code)
+mqtt_broker_details = {}
 
-email_details = {
-    "url": "https://l94nyfvaf3.execute-api.ap-south-1.amazonaws.com/v1/device_update_status",
-    "username": "quantum_email_alerts_username",
-    "password": "pwd_email_alerts_user",
-}
+email_details = {}
 
 parameter_list = [
     

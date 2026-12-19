@@ -1,0 +1,86 @@
+{
+  "sqlite_db_path": "local_centaurus_water_pumps.db",
+  "local_table": "local_centaurus_water_pumps",
+  "mysql": {
+    "host": "claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
+    "port": 3306,
+    "user": "claypot_db_user",
+    "password": "Claypot#2202$",
+    "database": "centaurus_db",
+    "connect_timeout_sec": 10
+  },
+  "tables": {
+    "real_table": "centaurus_water_tanks",
+    "test_table": "test_centaurus_water_tank"
+  },
+  "TEST_MODE": true,
+  "SYNC_INTERVAL_SEC": 420,
+  "SYNC_BATCH_SIZE": 500,
+  "DB_RETRY_INTERVAL_SEC": 120,
+  "POLL_INTERVAL_SEC": 2.0,
+  "WATCHDOG_TIMEOUT_SEC": 60,
+  "SQLITE_RETENTION_DAYS": 7,
+  "mqtt": {
+    "host": "k0779d26.ala.asia-southeast1.emqxsl.com",
+    "port": 8883,
+    "ssl_port": 8883,
+    "topic": "centaurusWaterTanks",
+    "ask_topic": "centaurusWaterTanks-ask",
+    "username": "centaurus_octopus",
+    "password": "#cent@uru$_0ct0pus#",
+    "tls": true
+  },
+  "telegram": {
+    "enabled": false,
+    "bot_token": "",
+    "chat_id": ""
+  },
+  "logging": {
+    "level": "INFO",
+    "dir": "logs",
+    "file": "centaurus_water_tanks.log",
+    "error_file": "centaurus_water_tanks_error.log",
+    "max_bytes": 5242880,
+    "backup_count": 5
+  },
+  "plc": {
+    "port": 851,
+    "controllers": [
+      {
+        "controller_name": "DOMESTIC_PLC_PANEL",
+        "controller_net_id": "192.168.20.69.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "FLUSHING-CX",
+        "controller_net_id": "192.168.20.71.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "OH-FF-RISER-ST1-CX",
+        "controller_net_id": "192.168.20.91.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "OH-FF-RISER-ST2-CX",
+        "controller_net_id": "192.168.20.92.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "OH-FF-RISER-ST3-CX",
+        "controller_net_id": "192.168.20.93.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "OH-FF-RISER-ST5-CX",
+        "controller_net_id": "192.168.20.95.1.1",
+        "port": 851
+      },
+      {
+        "controller_name": "OH-TFA2-B-WING-CX",
+        "controller_net_id": "192.168.20.87.1.1",
+        "port": 851
+      }
+    ]
+  }
+}

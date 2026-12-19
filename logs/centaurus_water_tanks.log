@@ -1,0 +1,190 @@
+2026-12-17 09:58:52,046 - ERROR - database - Error initializing cloud connection pool: 2003: Can't connect to MySQL server on 'claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com:3306' (Errno 11001: getaddrinfo failed)
+2026-12-17 09:59:02,060 - ERROR - database - Error initializing local connection pool: 2003: Can't connect to MySQL server on 'localhost:3306' (timed out)
+2026-12-17 09:59:02,191 - INFO - main - Logging verification check
+2026-12-17 10:09:23,598 - INFO - mysql.connector - package: mysql.connector.plugins
+2026-12-17 10:09:23,599 - INFO - mysql.connector - plugin_name: caching_sha2_password
+2026-12-17 10:09:23,599 - INFO - mysql.connector - AUTHENTICATION_PLUGIN_CLASS: MySQLCachingSHA2PasswordAuthPlugin
+2026-12-17 10:09:23,662 - INFO - mysql.connector - package: mysql.connector.plugins
+2026-12-17 10:09:23,662 - INFO - mysql.connector - plugin_name: mysql_native_password
+2026-12-17 10:09:23,665 - INFO - mysql.connector - AUTHENTICATION_PLUGIN_CLASS: MySQLNativePasswordAuthPlugin
+2026-12-17 10:09:24,307 - INFO - database - Cloud connection pool initialized for tank
+2026-12-17 10:09:24,421 - ERROR - database - Error initializing local connection pool: 1049 (42000): Unknown database 'local_centaurus_db'
+2026-12-17 10:09:24,512 - INFO - __main__ - Starting Centaurus water tank telemetry service (poll=2.0s, log=C:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks.log)
+2026-12-17 10:09:24,514 - INFO - __main__ - DB sync worker started
+2026-12-17 10:09:24,514 - INFO - mqtt_service - Connecting to MQTT broker k0779d26.ala.asia-southeast1.emqxsl.com:8883...
+2026-12-17 10:09:24,528 - INFO - mqtt_service - Configured TLS context for MQTT client
+2026-12-17 10:09:24,737 - INFO - plc - Checking PLC controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1:851)
+2026-12-17 10:09:24,740 - WARNING - plc - Unable to connect to controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,740 - INFO - plc - Checking PLC controller FLUSHING-CX (192.168.20.71.1.1:851)
+2026-12-17 10:09:24,741 - WARNING - plc - Unable to connect to controller FLUSHING-CX (192.168.20.71.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,741 - INFO - plc - Checking PLC controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1:851)
+2026-12-17 10:09:24,741 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,741 - INFO - plc - Checking PLC controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1:851)
+2026-12-17 10:09:24,742 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,742 - INFO - plc - Checking PLC controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1:851)
+2026-12-17 10:09:24,742 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,743 - INFO - plc - Checking PLC controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1:851)
+2026-12-17 10:09:24,744 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,744 - INFO - plc - Checking PLC controller OH-TFA2-B-WING-CX (192.168.20.87.1.1:851)
+2026-12-17 10:09:24,747 - WARNING - plc - Unable to connect to controller OH-TFA2-B-WING-CX (192.168.20.87.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:24,861 - INFO - mqtt_service - Connected to MQTT broker (rc=0)
+2026-12-17 10:09:24,928 - INFO - mqtt_service - Subscribed to MQTT topic (mid=1, qos=(0,))
+2026-12-17 10:09:34,747 - INFO - plc - Checking PLC controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1:851)
+2026-12-17 10:09:34,749 - WARNING - plc - Unable to connect to controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,751 - INFO - plc - Checking PLC controller FLUSHING-CX (192.168.20.71.1.1:851)
+2026-12-17 10:09:34,752 - WARNING - plc - Unable to connect to controller FLUSHING-CX (192.168.20.71.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,753 - INFO - plc - Checking PLC controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1:851)
+2026-12-17 10:09:34,758 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,758 - INFO - plc - Checking PLC controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1:851)
+2026-12-17 10:09:34,759 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,759 - INFO - plc - Checking PLC controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1:851)
+2026-12-17 10:09:34,759 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,760 - INFO - plc - Checking PLC controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1:851)
+2026-12-17 10:09:34,760 - WARNING - plc - Unable to connect to controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:34,760 - INFO - plc - Checking PLC controller OH-TFA2-B-WING-CX (192.168.20.87.1.1:851)
+2026-12-17 10:09:34,760 - WARNING - plc - Unable to connect to controller OH-TFA2-B-WING-CX (192.168.20.87.1.1): Failed to open port on AMS router.
+2026-12-17 10:09:36,187 - INFO - __main__ - Shutdown signal (2) received; stopping gracefully...
+2026-12-17 10:09:36,203 - INFO - plc - Controller availability check cancelled by shutdown signal
+2026-12-17 10:09:36,204 - INFO - __main__ - Entering PLC polling loop
+2026-12-17 10:09:36,204 - INFO - mqtt_service - MQTT client disconnected
+2026-12-17 10:09:36,204 - INFO - mqtt_service - MQTT client disconnected cleanly
+2026-12-17 10:09:36,548 - INFO - __main__ - DB sync worker stopped
+2026-12-17 10:09:36,552 - INFO - __main__ - Centaurus water tank telemetry service stopped cleanly.
+2026-12-17 15:59:44,021 - INFO - [MainThread] - mysql.connector - package: mysql.connector.plugins
+2026-12-17 15:59:44,021 - INFO - [MainThread] - mysql.connector - plugin_name: caching_sha2_password
+2026-12-17 15:59:44,022 - INFO - [MainThread] - mysql.connector - AUTHENTICATION_PLUGIN_CLASS: MySQLCachingSHA2PasswordAuthPlugin
+2026-12-17 15:59:44,077 - INFO - [MainThread] - mysql.connector - package: mysql.connector.plugins
+2026-12-17 15:59:44,114 - INFO - [MainThread] - mysql.connector - plugin_name: mysql_native_password
+2026-12-17 15:59:44,117 - INFO - [MainThread] - mysql.connector - AUTHENTICATION_PLUGIN_CLASS: MySQLNativePasswordAuthPlugin
+2026-12-17 15:59:44,732 - INFO - [MainThread] - database - Cloud connection pool initialized for tank
+2026-12-17 15:59:44,796 - ERROR - [MainThread] - database - Error initializing local connection pool: 1049 (42000): Unknown database 'local_centaurus_db'
+2026-12-17 15:59:45,009 - INFO - [MainThread] - __main__ - Starting Centaurus water tank telemetry service (poll=2.0s, level=INFO, log=C:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks.log, error_log=C:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks_error.log)
+2026-12-17 15:59:45,010 - INFO - [db-sync-worker] - __main__ - DB sync worker started
+2026-12-17 15:59:45,010 - INFO - [MainThread] - mqtt_service - Connecting to MQTT broker k0779d26.ala.asia-southeast1.emqxsl.com:8883...
+2026-12-17 15:59:45,022 - INFO - [MainThread] - mqtt_service - Configured TLS context for MQTT client
+2026-12-17 15:59:45,247 - INFO - [MainThread] - plc - Checking PLC controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1:851)
+2026-12-17 15:59:45,252 - WARNING - [MainThread] - plc - Unable to connect to controller DOMESTIC_PLC_PANEL (192.168.20.69.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,253 - INFO - [MainThread] - plc - Checking PLC controller FLUSHING-CX (192.168.20.71.1.1:851)
+2026-12-17 15:59:45,253 - WARNING - [MainThread] - plc - Unable to connect to controller FLUSHING-CX (192.168.20.71.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,254 - INFO - [MainThread] - plc - Checking PLC controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1:851)
+2026-12-17 15:59:45,254 - WARNING - [MainThread] - plc - Unable to connect to controller OH-FF-RISER-ST1-CX (192.168.20.91.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,254 - INFO - [MainThread] - plc - Checking PLC controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1:851)
+2026-12-17 15:59:45,255 - WARNING - [MainThread] - plc - Unable to connect to controller OH-FF-RISER-ST2-CX (192.168.20.92.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,256 - INFO - [MainThread] - plc - Checking PLC controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1:851)
+2026-12-17 15:59:45,256 - WARNING - [MainThread] - plc - Unable to connect to controller OH-FF-RISER-ST3-CX (192.168.20.93.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,256 - INFO - [MainThread] - plc - Checking PLC controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1:851)
+2026-12-17 15:59:45,256 - WARNING - [MainThread] - plc - Unable to connect to controller OH-FF-RISER-ST5-CX (192.168.20.95.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,256 - INFO - [MainThread] - plc - Checking PLC controller OH-TFA2-B-WING-CX (192.168.20.87.1.1:851)
+2026-12-17 15:59:45,257 - WARNING - [MainThread] - plc - Unable to connect to controller OH-TFA2-B-WING-CX (192.168.20.87.1.1): Failed to open port on AMS router.
+2026-12-17 15:59:45,358 - INFO - [paho-mqtt-client-] - mqtt_service - Connected to MQTT broker (rc=0)
+2026-12-17 15:59:45,423 - INFO - [paho-mqtt-client-] - mqtt_service - Subscribed to MQTT topic (mid=1, qos=(0,))
+2026-12-17 15:59:54,014 - INFO - [MainThread] - __main__ - Shutdown signal (2) received; stopping gracefully...
+2026-12-17 15:59:54,014 - INFO - [MainThread] - plc - Controller availability check cancelled by shutdown signal
+2026-12-17 15:59:54,015 - INFO - [MainThread] - __main__ - Entering PLC polling loop
+2026-12-17 15:59:54,015 - INFO - [MainThread] - mqtt_service - MQTT client disconnected
+2026-12-17 15:59:54,015 - INFO - [paho-mqtt-client-] - mqtt_service - MQTT client disconnected cleanly
+2026-12-17 15:59:54,040 - INFO - [db-sync-worker] - __main__ - DB sync worker stopped
+2026-12-17 15:59:54,041 - INFO - [MainThread] - __main__ - Centaurus water tank telemetry service stopped cleanly.2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'sqlite_db_path'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'local_table'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'tables'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'SYNC_BATCH_SIZE'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'DB_RETRY_INTERVAL_SEC'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'mqtt'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'plc'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'WATCHDOG_TIMEOUT_SEC'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'logging'; falling back to default
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing key 'telegram'; falling back to default
+2026-12-19 10:09:27 | WARNING  | MainThread      | config_loader  | Config 'mysql.host' is missing or empty
+2026-12-19 10:09:27 | WARNING  | MainThread      | config_loader  | Config 'mysql.user' is missing or empty
+2026-12-19 10:09:27 | WARNING  | MainThread      | config_loader  | Config 'mysql.password' is missing or empty
+2026-12-19 10:09:27 | WARNING  | MainThread      | config_loader  | Config 'mysql.database' is missing or empty
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing or invalid section 'tables'; using safe defaults
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing or invalid section 'mqtt'; using safe defaults
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing or invalid section 'logging'; using safe defaults
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Config missing or invalid section 'plc'; using safe defaults
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Invalid config value for 'TEST_MODE' ('not_a_bool'); using safe default True
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Invalid config value for 'SYNC_INTERVAL_SEC' (-10): SYNC_INTERVAL_SEC must be > 0, got -10; using safe default 420
+2026-12-19 10:09:27 | ERROR    | MainThread      | config_loader  | Invalid mysql.port ('bad_port'): invalid literal for int() with base 10: 'bad_port'; using default 3306
+2026-12-19 10:09:27 | INFO     | MainThread      | database       | Local SQLite ready at c:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 10:09:27 | WARNING  | MainThread      | main           | PLC 192.0.2.99.1.1 unreachable/error (failures=1, retry in 2s): ADS Error 1861: Target port could not be found
+2026-12-19 10:09:27 | INFO     | mqtt-connect    | mqtt_service   | Connecting to MQTT broker 127.0.0.1:18899 (tls=False)...
+2026-12-19 10:09:28 | WARNING  | MainThread      | mqtt_service   | MQTT client not connected; skipping publish to centaurusWaterTanks
+2026-12-19 10:09:28 | INFO     | MainThread      | mqtt_service   | MQTT client disconnected
+2026-12-19 10:09:28 | INFO     | MainThread      | database       | Local SQLite ready at c:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 10:09:29 | WARNING  | mqtt-connect    | mqtt_service   | Unable to connect to MQTT (retrying in 5s): [WinError 10061] No connection could be made because the target machine actively refused it
+2026-12-19 10:09:30 | ERROR    | MainThread      | database       | Cloud MySQL sync error (next retry in 120s): 2003: Can't connect to MySQL server on '127.0.0.1:33999' (timed out)
+Traceback (most recent call last):
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\network.py", line 763, in open_connection
+    self.sock.connect(sockaddr)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+TimeoutError: timed out
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "c:\Vishal\Centaurus\centaurus_water_tanks\database.py", line 368, in sync_sqlite_to_mysql
+    mysql_conn = open_mysql_connection()
+  File "c:\Vishal\Centaurus\centaurus_water_tanks\database.py", line 250, in open_mysql_connection
+    conn = mysql.connector.connect(
+        host=mysql_cfg["host"],
+    ...<5 lines>...
+        autocommit=False,
+    )
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\pooling.py", line 323, in connect
+    return MySQLConnection(*args, **kwargs)
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\connection.py", line 179, in __init__
+    self.connect(**kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\abstracts.py", line 1426, in connect
+    self._open_connection()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\connection.py", line 370, in _open_connection
+    self._socket.open_connection()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\user\AppData\Roaming\Python\Python314\site-packages\mysql\connector\network.py", line 765, in open_connection
+    raise InterfaceError(
+    ...<6 lines>...
+    ) from err
+mysql.connector.errors.InterfaceError: 2003: Can't connect to MySQL server on '127.0.0.1:33999' (timed out)
+2026-12-19 10:09:30 | WARNING  | MainThread      | database       | MySQL reconnect backoff active (119s remaining of 120s); 1 SQLite rows buffered
+2026-12-19 10:09:30 | INFO     | MainThread      | database       | Local SQLite ready at c:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 10:09:30 | INFO     | MainThread      | database       | Connected to cloud MySQL (claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com:3306/centaurus_db, target=test_centaurus_water_tank)
+2026-12-19 10:09:30 | INFO     | MainThread      | database       | Synced 1 SQLite row(s) to cloud MySQL table 'test_centaurus_water_tank' (TEST_MODE=True)
+2026-12-19 10:09:44 | INFO     | MainThread      | database       | Local SQLite ready at c:\Vishal\Centaurus\centaurus_water_tanks\local_centaurus_water_pumps.db (table=local_centaurus_water_pumps)
+2026-12-19 10:09:44 | INFO     | MainThread      | main           | ================================================================================
+2026-12-19 10:09:44 | INFO     | MainThread      | main           | Starting Centaurus water tank telemetry service (poll=2.0s, sync=30s, test_mode=True)
+2026-12-19 10:09:44 | INFO     | MainThread      | main           | Log files: main=c:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks.log | errors=c:\Vishal\Centaurus\centaurus_water_tanks\logs\centaurus_water_tanks_error.log
+2026-12-19 10:09:44 | INFO     | db-sync-worker  | main           | SQLite -> MySQL sync worker started (interval=30s, batch=500, test_mode=True)
+2026-12-19 10:09:44 | INFO     | watchdog        | main           | Watchdog started (timeout=60s)
+2026-12-19 10:09:44 | INFO     | mqtt-connect    | mqtt_service   | Connecting to MQTT broker k0779d26.ala.asia-southeast1.emqxsl.com:8883 (tls=True)...
+2026-12-19 10:09:44 | INFO     | MainThread      | plc            | Checking 7 PLC controller(s) (attempt 1/1)...
+2026-12-19 10:09:44 | INFO     | MainThread      | plc            | [OK]      DOMESTIC_PLC_PANEL (192.168.20.69.1.1:851)
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] FLUSHING-CX (192.168.20.71.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST1-CX (192.168.20.91.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST2-CX (192.168.20.92.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST3-CX (192.168.20.93.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] OH-FF-RISER-ST5-CX (192.168.20.95.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | [OFFLINE] OH-TFA2-B-WING-CX (192.168.20.87.1.1:851) - Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | plc            | Proceeding with polling loop after 1 availability check attempts; offline/unavailable controllers will retry automatically: FLUSHING-CX (192.168.20.71.1.1), OH-FF-RISER-ST1-CX (192.168.20.91.1.1), OH-FF-RISER-ST2-CX (192.168.20.92.1.1), OH-FF-RISER-ST3-CX (192.168.20.93.1.1), OH-FF-RISER-ST5-CX (192.168.20.95.1.1), OH-TFA2-B-WING-CX (192.168.20.87.1.1)
+2026-12-19 10:09:44 | INFO     | MainThread      | main           | Entering PLC polling loop
+2026-12-19 10:09:44 | INFO     | MainThread      | main           | Opened ADS connection to PLC 192.168.20.69.1.1:851
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.71.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.91.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.92.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:44 | INFO     | mqtt-connect    | mqtt_service   | Configured TLS context for MQTT client
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.93.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.95.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:44 | WARNING  | MainThread      | main           | PLC 192.168.20.87.1.1 unreachable/error (failures=1, retry in 2s): Failed to open port on AMS router.
+2026-12-19 10:09:45 | INFO     | paho-mqtt-clien | mqtt_service   | Connected to MQTT broker (rc=0)
+2026-12-19 10:09:45 | INFO     | paho-mqtt-clien | mqtt_service   | Subscribed to MQTT topic (mid=1, qos=(0,))
+2026-12-19 10:10:05 | INFO     | paho-mqtt-clien | mqtt_service   | MQTT data request received on centaurusWaterTanks-ask (payload=send-data)
+2026-12-19 10:10:07 | INFO     | MainThread      | main           | Publishing MQTT snapshot to topic centaurusWaterTanks (20 keys, 879 bytes)
+2026-12-19 10:10:15 | INFO     | db-sync-worker  | database       | Connected to cloud MySQL (claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com:3306/centaurus_db, target=test_centaurus_water_tank)
+2026-12-19 10:10:15 | INFO     | db-sync-worker  | database       | Synced 75 SQLite row(s) to cloud MySQL table 'test_centaurus_water_tank' (TEST_MODE=True)
+2026-12-19 10:10:20 | INFO     | watchdog        | main           | Watchdog stopped
+2026-12-19 10:10:20 | INFO     | MainThread      | main           | Closed ADS connection to PLC 192.168.20.69.1.1
+2026-12-19 10:10:20 | INFO     | paho-mqtt-clien | mqtt_service   | MQTT client disconnected cleanly
+2026-12-19 10:10:20 | INFO     | MainThread      | mqtt_service   | MQTT client disconnected
+2026-12-19 10:10:21 | INFO     | db-sync-worker  | database       | Synced 15 SQLite row(s) to cloud MySQL table 'test_centaurus_water_tank' (TEST_MODE=True)
+2026-12-19 10:10:21 | INFO     | db-sync-worker  | main           | SQLite -> MySQL sync worker stopped
+2026-12-19 10:10:21 | INFO     | MainThread      | main           | Centaurus water tank telemetry service stopped cleanly.

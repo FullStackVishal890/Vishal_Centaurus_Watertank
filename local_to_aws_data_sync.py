@@ -2,23 +2,27 @@ import logging
 
 import mysql.connector
 
-import database as local_db
+from config_loader import load_config
+import database_mongo as local_db
 import gvl
 
 logger = logging.getLogger(__name__)
 
 
 def sync_records():
-    """Legacy sync helper."""
+    """Legacy MongoDB-to-MySQL sync helper using config.json credentials."""
     aws_db = None
     mycursor = None
     try:
+        cfg = load_config()
+        mysql_cfg = cfg["mysql"]
         aws_db = mysql.connector.connect(
-            host="claypot-db-instance.ci3ywfy1btrn.ap-south-1.rds.amazonaws.com",
-            user="claypot_db_user",
-            password="Claypot#2202$",
-            database="claypot_db",
-            connection_timeout=10,
+            host=mysql_cfg["host"],
+            port=int(mysql_cfg.get("port", 3306)),
+            user=mysql_cfg["user"],
+            password=mysql_cfg["password"],
+            database=mysql_cfg["database"],
+            connection_timeout=int(mysql_cfg.get("connect_timeout_sec", 10)),
         )
         mycursor = aws_db.cursor()
 
@@ -49,22 +53,22 @@ def sync_records():
                 aws_db.commit()
                 local_db.delete_record_by_id(x["_id"])
             except Exception as row_err:
-                logger.error("Failed syncing record %s: %s", x.get("_id"), row_err)
+                logger.exception("Failed syncing record %s: %s", x.get("_id"), row_err)
                 if aws_db.is_connected():
                     aws_db.rollback()
 
     except mysql.connector.Error as err:
-        logger.error("Error while connecting and inserting data into AWS database: %s", err)
+        logger.exception("Error while connecting and inserting data into AWS database: %s", err)
     except Exception as e:
         logger.exception("Unexpected error during legacy record sync: %s", e)
     finally:
         if mycursor:
             try:
                 mycursor.close()
-            except Exception:
-                pass
-        if aws_db and aws_db.is_connected():
+            except Exception as exc:
+                logger.debug("Error closing cursor: %s", exc)
+        if aws_db:
             try:
                 aws_db.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Error closing connection: %s", exc)
