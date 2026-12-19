@@ -27,7 +27,7 @@ cloud_conn_params = {
     "database": "centaurus_db",
     "connection_timeout": DB_CONNECT_TIMEOUT,
 }
-
+0
 local_table = "local_centaurus_water_tanks"
 cloud_table = "centaurus_water_tanks"
 
