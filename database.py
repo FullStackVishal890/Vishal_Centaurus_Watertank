@@ -23,6 +23,8 @@ _cfg = None
 _last_mysql_fail_ts = None
 _mysql_was_down = True
 _test_table_verified = False
+_test_alerts_table_verified = False
+LOCAL_ALERTS_TABLE = "local_centaurus_alerts"
 
 
 def _validate_identifier(name, label):
@@ -34,12 +36,13 @@ def _validate_identifier(name, label):
 
 def configure(cfg=None):
     """Initialize or reload database configuration and ensure local SQLite schema exists."""
-    global _cfg, _last_mysql_fail_ts, _mysql_was_down, _test_table_verified
+    global _cfg, _last_mysql_fail_ts, _mysql_was_down, _test_table_verified, _test_alerts_table_verified
     with _config_lock:
         _cfg = cfg if cfg is not None else load_config()
         _last_mysql_fail_ts = None
         _mysql_was_down = True
         _test_table_verified = False
+        _test_alerts_table_verified = False
     init_sqlite_db()
     return _cfg
 
@@ -127,6 +130,23 @@ def init_sqlite_db():
             cursor.execute(
                 f"CREATE INDEX IF NOT EXISTS idx_{local_table}_synced ON {local_table}(synced, id)"
             )
+            cursor.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS {LOCAL_ALERTS_TABLE} (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dt TEXT NOT NULL,
+                    type INTEGER NOT NULL,
+                    message TEXT NOT NULL,
+                    ack INTEGER NOT NULL DEFAULT 0,
+                    synced INTEGER NOT NULL DEFAULT 0,
+                    synced_at TEXT DEFAULT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cursor.execute(
+                f"CREATE INDEX IF NOT EXISTS idx_{LOCAL_ALERTS_TABLE}_synced ON {LOCAL_ALERTS_TABLE}(synced, id)"
+            )
             conn.commit()
         logger.info("Local SQLite ready at %s (table=%s)", cfg["sqlite_db_path"], local_table)
         status_store.set_system_status("sqlite", "Connected")
@@ -189,6 +209,71 @@ def save_tank_readings_to_sqlite(data_list, dt_str=None):
         safe_close(cursor, conn, rollback=failed)
 
 
+def save_alerts_to_sqlite(alert_list):
+    """Persist tank alerts to local SQLite so they sync reliably to cloud MySQL."""
+    if not alert_list:
+        return True
+
+    created_at = now_timestamp_str()
+    rows = [
+        (
+            str(item.get("dt") or created_at),
+            int(item.get("type", 2)),
+            str(item.get("message", ""))[:300],
+            int(item.get("ack", 0) or 0),
+            0,
+            created_at,
+        )
+        for item in alert_list
+        if item.get("message")
+    ]
+    if not rows:
+        return True
+
+    conn = None
+    cursor = None
+    failed = False
+    try:
+        with _sqlite_write_lock:
+            conn = _get_sqlite_connection()
+            cursor = conn.cursor()
+            cursor.executemany(
+                f"""
+                INSERT INTO {LOCAL_ALERTS_TABLE}
+                (dt, type, message, ack, synced, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+            conn.commit()
+        return True
+    except Exception as exc:
+        failed = True
+        logger.exception("Failed to save %d alert(s) to SQLite: %s", len(rows), exc)
+        return False
+    finally:
+        safe_close(cursor, conn, rollback=failed)
+
+
+def get_sqlite_alert_counts():
+    """Return (unsynced_count, total_count) from local SQLite alerts table."""
+    conn = None
+    cursor = None
+    try:
+        conn = _get_sqlite_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"SELECT COALESCE(SUM(CASE WHEN synced = 0 THEN 1 ELSE 0 END), 0), COUNT(*) FROM {LOCAL_ALERTS_TABLE}"
+        )
+        row = cursor.fetchone()
+        return (int(row[0]), int(row[1])) if row else (0, 0)
+    except Exception as exc:
+        logger.exception("Failed to query SQLite alert counts: %s", exc)
+        return (0, 0)
+    finally:
+        safe_close(cursor, conn)
+
+
 def get_sqlite_counts():
     """Return (unsynced_count, total_count) from local SQLite for monitoring/heartbeat."""
     cfg = _get_cfg()
@@ -229,9 +314,19 @@ def cleanup_old_synced_rows():
                 (cutoff,),
             )
             deleted = cursor.rowcount
+            cursor.execute(
+                f"DELETE FROM {LOCAL_ALERTS_TABLE} WHERE synced = 1 AND synced_at IS NOT NULL AND synced_at < ?",
+                (cutoff,),
+            )
+            deleted_alerts = cursor.rowcount
             conn.commit()
-        if deleted > 0:
-            logger.info("Cleaned up %d old synced SQLite rows older than %d days", deleted, retention_days)
+        if deleted > 0 or deleted_alerts > 0:
+            logger.info(
+                "Cleaned up %d old synced reading(s) and %d alert(s) older than %d days",
+                deleted,
+                deleted_alerts,
+                retention_days,
+            )
         return deleted
     except Exception as exc:
         failed = True
@@ -264,11 +359,15 @@ def open_mysql_connection():
 
 def verify_cloud_mysql_startup():
     """Verify cloud MySQL connectivity and required tables at startup without crashing on failure."""
-    global _last_mysql_fail_ts, _mysql_was_down, _test_table_verified
+    global _last_mysql_fail_ts, _mysql_was_down, _test_table_verified, _test_alerts_table_verified
 
     cfg = _get_cfg()
     db_retry_sec = int(cfg.get("DB_RETRY_INTERVAL_SEC", 120))
     test_table = _validate_identifier(cfg["tables"]["test_table"], "test_table")
+    test_alerts_table = _validate_identifier(
+        cfg["tables"].get("test_alerts_table", "test_centaurus_alerts"),
+        "test_alerts_table",
+    )
     pumps_table = "centaurus_water_pumps"
 
     conn = None
@@ -277,6 +376,8 @@ def verify_cloud_mysql_startup():
         conn = open_mysql_connection()
         ensure_test_table_exists(conn, test_table)
         _test_table_verified = True
+        ensure_test_alerts_table_exists(conn, test_alerts_table)
+        _test_alerts_table_verified = True
 
         cursor = conn.cursor()
         cursor.execute("SHOW TABLES LIKE %s", (pumps_table,))
@@ -292,11 +393,12 @@ def verify_cloud_mysql_startup():
             level="OK",
         )
         logger.info(
-            "Cloud MySQL connected & verified (%s:%s/%s; %s=OK, %s=%s)",
+            "Cloud MySQL connected & verified (%s:%s/%s; %s=OK, %s=OK, %s=%s)",
             cfg["mysql"]["host"],
             cfg["mysql"]["port"],
             cfg["mysql"]["database"],
             test_table,
+            test_alerts_table,
             pumps_table,
             "OK" if pumps_exists else "MISSING",
             extra=GREEN_EXTRA,
@@ -344,6 +446,72 @@ def ensure_test_table_exists(mysql_conn, test_table):
         safe_close(cursor, None)
 
 
+def ensure_test_alerts_table_exists(mysql_conn, alerts_table):
+    """Create test_centaurus_alerts in cloud MySQL if it does not exist."""
+    table = _validate_identifier(alerts_table, "test_alerts_table")
+    cursor = None
+    try:
+        cursor = mysql_conn.cursor()
+        cursor.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS `{table}` (
+                `id` INT NOT NULL AUTO_INCREMENT,
+                `dt` DATETIME NOT NULL,
+                `type` INT NOT NULL,
+                `message` VARCHAR(300) NOT NULL,
+                `ack` TINYINT DEFAULT 0,
+                PRIMARY KEY (`id`),
+                KEY `idx_{table}_dt` (`dt`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+            """
+        )
+        mysql_conn.commit()
+    finally:
+        safe_close(cursor, None)
+
+
+def _sync_alerts_batch(mysql_conn, mysql_cursor, sqlite_conn, sqlite_cursor, target_alerts_table, batch_size):
+    """Sync unsynced local alerts to cloud MySQL alerts table, returning count synced."""
+    total_synced = 0
+    while True:
+        sqlite_cursor.execute(
+            f"""
+            SELECT id, dt, type, message, ack
+            FROM {LOCAL_ALERTS_TABLE}
+            WHERE synced = 0
+            ORDER BY id ASC
+            LIMIT ?
+            """,
+            (batch_size,),
+        )
+        batch_rows = sqlite_cursor.fetchall()
+        if not batch_rows:
+            break
+
+        values = [(row[1], row[2], row[3], row[4]) for row in batch_rows]
+        mysql_cursor.executemany(
+            f"""
+            INSERT INTO `{target_alerts_table}` (dt, type, message, ack)
+            VALUES (%s, %s, %s, %s)
+            """,
+            values,
+        )
+        mysql_conn.commit()
+
+        row_ids = [row[0] for row in batch_rows]
+        placeholders = ", ".join(["?"] * len(row_ids))
+        synced_at = now_timestamp_str()
+        with _sqlite_write_lock:
+            sqlite_cursor.execute(
+                f"UPDATE {LOCAL_ALERTS_TABLE} SET synced = 1, synced_at = ? WHERE id IN ({placeholders})",
+                [synced_at] + row_ids,
+            )
+            sqlite_conn.commit()
+
+        total_synced += len(row_ids)
+    return total_synced
+
+
 def _insert_real_table_idempotent(mysql_cursor, target_table, batch_rows):
     """Insert batch rows into the real table without creating duplicates on retry."""
     if not batch_rows:
@@ -383,8 +551,8 @@ def _insert_real_table_idempotent(mysql_cursor, target_table, batch_rows):
 
 
 def sync_sqlite_to_mysql():
-    """Sync unsynced SQLite rows to cloud MySQL in batches, marking synced=1 only after commit."""
-    global _last_mysql_fail_ts, _mysql_was_down, _test_table_verified
+    """Sync unsynced SQLite rows and alerts to cloud MySQL in batches, marking synced=1 only after commit."""
+    global _last_mysql_fail_ts, _mysql_was_down, _test_table_verified, _test_alerts_table_verified
 
     cfg = _get_cfg()
     local_table = _validate_identifier(cfg.get("local_table", "local_centaurus_water_pumps"), "local_table")
@@ -393,13 +561,20 @@ def sync_sqlite_to_mysql():
         cfg["tables"]["test_table"] if test_mode else cfg["tables"]["real_table"],
         "target_table",
     )
+    target_alerts_table = _validate_identifier(
+        cfg["tables"].get("test_alerts_table", "test_centaurus_alerts")
+        if test_mode
+        else cfg["tables"].get("real_alerts_table", "centaurus_alerts"),
+        "target_alerts_table",
+    )
     batch_size = int(cfg.get("SYNC_BATCH_SIZE", 500))
     db_retry_sec = int(cfg.get("DB_RETRY_INTERVAL_SEC", 120))
 
     # Quick check on SQLite before touching MySQL
     unsynced_count, total_count = get_sqlite_counts()
+    unsynced_alerts, _ = get_sqlite_alert_counts()
     status_store.update_data_flow(local_total=total_count, waiting_upload=unsynced_count)
-    if unsynced_count == 0:
+    if unsynced_count == 0 and unsynced_alerts == 0:
         logger.info("SQLite -> MySQL sync: 0 unsynced rows to send")
         return True
 
@@ -443,6 +618,9 @@ def sync_sqlite_to_mysql():
         if test_mode and not _test_table_verified:
             ensure_test_table_exists(mysql_conn, target_table)
             _test_table_verified = True
+        if test_mode and not _test_alerts_table_verified:
+            ensure_test_alerts_table_exists(mysql_conn, target_alerts_table)
+            _test_alerts_table_verified = True
 
         mysql_cursor = mysql_conn.cursor()
         sqlite_conn = _get_sqlite_connection()
@@ -495,6 +673,15 @@ def sync_sqlite_to_mysql():
 
             total_synced += len(row_ids)
 
+        total_alerts_synced = _sync_alerts_batch(
+            mysql_conn,
+            mysql_cursor,
+            sqlite_conn,
+            sqlite_cursor,
+            target_alerts_table,
+            batch_size,
+        )
+
         new_unsynced, new_total = get_sqlite_counts()
         status_store.update_data_flow(
             local_total=new_total,
@@ -503,13 +690,16 @@ def sync_sqlite_to_mysql():
             last_upload_count=total_synced,
         )
         status_store.add_event(
-            f"Uploaded {total_synced} row(s) to {target_table}",
+            f"Uploaded {total_synced} row(s) to {target_table}"
+            + (f" & {total_alerts_synced} alert(s) to {target_alerts_table}" if total_alerts_synced else ""),
             level="OK",
         )
         logger.info(
-            "Synced %d SQLite row(s) to cloud MySQL table '%s' (TEST_MODE=%s)",
+            "Synced %d SQLite row(s) to '%s' and %d alert(s) to '%s' (TEST_MODE=%s)",
             total_synced,
             target_table,
+            total_alerts_synced,
+            target_alerts_table,
             test_mode,
         )
         return True

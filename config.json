@@ -11,7 +11,15 @@
   },
   "tables": {
     "real_table": "centaurus_water_tanks",
-    "test_table": "test_centaurus_water_tank"
+    "test_table": "test_centaurus_water_tank",
+    "real_alerts_table": "centaurus_alerts",
+    "test_alerts_table": "test_centaurus_alerts"
+  },
+  "alerts": {
+    "enabled": true,
+    "low_level_threshold_pct": 35,
+    "cooldown_sec": 1800,
+    "alert_type": 2
   },
   "TEST_MODE": true,
   "SYNC_INTERVAL_SEC": 420,

@@ -37,6 +37,7 @@ _poll_last_beat = time.monotonic()
 _sync_last_beat = time.monotonic()
 _db_thread = None
 _db_thread_lock = threading.Lock()
+_tank_alert_last_sent = {}
 
 
 def _is_dashboard_enabled(cfg):
@@ -352,6 +353,49 @@ def _log_heartbeat_if_due(last_heartbeat, total_controllers, connected_controlle
     return now
 
 
+def _evaluate_tank_alerts(cfg, tank_readings, dt_str):
+    """Evaluate tank level readings against threshold and buffer alerts with per-tank cooldown."""
+    alerts_cfg = cfg.get("alerts", {})
+    if not alerts_cfg.get("enabled", True):
+        return
+
+    threshold = int(alerts_cfg.get("low_level_threshold_pct", 35))
+    cooldown_sec = int(alerts_cfg.get("cooldown_sec", 1800))
+    alert_type = int(alerts_cfg.get("alert_type", 2))
+    now_mono = time.monotonic()
+
+    alerts_to_save = []
+    for item in tank_readings:
+        pct = item.get("tank_level_percentage")
+        if pct is None:
+            continue
+        pct = int(pct)
+        if pct > threshold:
+            continue
+
+        tank_id = str(item.get("id") or item.get("name") or "")
+        tank_name = str(item.get("name") or tank_id or "Unknown Tank")
+        last_sent = _tank_alert_last_sent.get(tank_id)
+        if last_sent is not None and (now_mono - last_sent) < cooldown_sec:
+            continue
+
+        _tank_alert_last_sent[tank_id] = now_mono
+        msg = f"Low Water Level detected in {tank_name} - {pct}%"
+        alerts_to_save.append(
+            {
+                "dt": dt_str,
+                "type": alert_type,
+                "message": msg,
+                "ack": 0,
+            }
+        )
+        logger.warning("Tank alert triggered: %s", msg)
+        status_store.add_event(msg, level="WARN")
+
+    if alerts_to_save:
+        db.save_alerts_to_sqlite(alerts_to_save)
+
+
 def data_retrieval_repeater(cfg):
     """Poll PLC controllers continuously, save to SQLite immediately, and publish MQTT on demand."""
     global _poll_last_beat
@@ -411,6 +455,7 @@ def data_retrieval_repeater(cfg):
             # Save PLC readings to local SQLite immediately on every read
             if water_tanks_db_data:
                 db.save_tank_readings_to_sqlite(water_tanks_db_data, dt_str=dt_str)
+                _evaluate_tank_alerts(cfg, water_tanks_db_data, dt_str)
 
             unsynced_count, total_sqlite = db.get_sqlite_counts()
             status_store.update_data_flow(local_total=total_sqlite, waiting_upload=unsynced_count)

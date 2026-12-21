@@ -22,6 +22,14 @@ DEFAULT_CONFIG = {
     "tables": {
         "real_table": "centaurus_water_tanks",
         "test_table": "test_centaurus_water_tank",
+        "real_alerts_table": "centaurus_alerts",
+        "test_alerts_table": "test_centaurus_alerts",
+    },
+    "alerts": {
+        "enabled": True,
+        "low_level_threshold_pct": 35,
+        "cooldown_sec": 1800,
+        "alert_type": 2,
     },
     "TEST_MODE": True,
     "SYNC_INTERVAL_SEC": 420,
@@ -130,7 +138,11 @@ def validate_config(cfg, raw_data=None):
                 logger.error("Config missing key '%s'; falling back to default", key)
 
         _validate_section_keys(raw_data, "mysql", ["host", "port", "user", "password", "database"])
-        _validate_section_keys(raw_data, "tables", ["real_table", "test_table"])
+        _validate_section_keys(
+            raw_data,
+            "tables",
+            ["real_table", "test_table", "real_alerts_table", "test_alerts_table"],
+        )
         _validate_section_keys(raw_data, "mqtt", ["host", "port", "topic", "username", "password"])
         _validate_section_keys(raw_data, "logging", ["level", "dir", "file"])
         _validate_section_keys(raw_data, "plc", ["port", "controllers"])
@@ -156,6 +168,17 @@ def validate_config(cfg, raw_data=None):
     _validate_positive_number(cfg, "WATCHDOG_TIMEOUT_SEC", 60, as_int=True)
     _validate_positive_number(cfg, "SQLITE_RETENTION_DAYS", 7, as_int=True)
     _validate_positive_number(cfg, "DASHBOARD_REFRESH_SEC", 3.0, as_int=False)
+
+    alerts_cfg = cfg.get("alerts")
+    if not isinstance(alerts_cfg, dict):
+        alerts_cfg = copy.deepcopy(DEFAULT_CONFIG["alerts"])
+        cfg["alerts"] = alerts_cfg
+    if not isinstance(alerts_cfg.get("enabled"), bool):
+        logger.error("Invalid alerts.enabled (%r); using default True", alerts_cfg.get("enabled"))
+        alerts_cfg["enabled"] = True
+    _validate_positive_number(alerts_cfg, "low_level_threshold_pct", 35, as_int=True)
+    _validate_positive_number(alerts_cfg, "cooldown_sec", 1800, as_int=True)
+    _validate_positive_number(alerts_cfg, "alert_type", 2, as_int=True)
 
     # Validate nested ports
     for section, port_key, default_port in [

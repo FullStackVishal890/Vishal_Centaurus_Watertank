@@ -248,3 +248,5 @@ RuntimeError: Simulated UI crash
 2026-12-19 11:10:54 | INFO     | paho-mqtt-clien | mqtt_service   | Connected to MQTT broker (rc=0)
 2026-12-19 11:10:54 | INFO     | paho-mqtt-clien | mqtt_service   | Subscribed to MQTT topic (mid=1, qos=(0,))
 2026-12-19 11:10:59 | INFO     | db-sync-worker  | database       | SQLite -> MySQL sync: 0 unsynced rows to send
+2026-12-21 11:26:54 | INFO     | MainThread      | database       | Local SQLite ready at C:\Users\user\AppData\Local\Temp\tmp3j27yph5\test.db (table=local_centaurus_water_pumps)
+2026-12-21 11:26:54 | WARNING  | MainThread      | main           | Tank alert triggered: Low Water Level detected in Test Tank 1 - 25%
